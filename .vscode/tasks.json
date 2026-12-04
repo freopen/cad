@@ -1,0 +1,40 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "CAD: Preview & Export Project",
+      "type": "shell",
+      "command": "/opt/venv/bin/python",
+      "args": [
+        "${workspaceFolder}/scripts/cad_run.py",
+        "${file}"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "silent",
+        "clear": true,
+        "panel": "shared",
+        "focus": false
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CAD: Run Presubmit Checks",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/check.sh",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "clear": true,
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

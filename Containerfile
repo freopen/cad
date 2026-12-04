@@ -53,7 +53,10 @@ RUN uv venv "${VIRTUAL_ENV}" --python /usr/local/bin/python3 \
         build123d \
         build123d-mcp \
         ocp-vscode \
-        ipykernel
+        ipykernel \
+        ruff \
+        pyright \
+        pytest
 
 USER root
 RUN ln -sf "${VIRTUAL_ENV}/bin/build123d-mcp" /usr/local/bin/build123d-mcp

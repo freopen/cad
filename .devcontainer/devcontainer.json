@@ -18,6 +18,7 @@
     "VIRTUAL_ENV": "/opt/venv",
     "PATH": "/opt/venv/bin:${containerEnv:PATH}"
   },
+  "postCreateCommand": "git config core.hooksPath .githooks",
   "forwardPorts": [3939],
   "portsAttributes": {
     "3939": {
@@ -30,7 +31,8 @@
       "extensions": [
         "ms-python.python",
         "ms-toolsai.jupyter",
-        "bernhard-42.ocp-cad-viewer"
+        "bernhard-42.ocp-cad-viewer",
+        "nahueltaibo.o3dv-viewer"
       ],
       "settings": {
         "python.defaultInterpreterPath": "/opt/venv/bin/python",

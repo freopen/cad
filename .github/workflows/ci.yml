@@ -1,0 +1,102 @@
+name: CAD Checks & 3MF Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-and-build:
+    name: Check & Build 3MF
+    runs-on: ubuntu-latest
+
+    env:
+      PYTHONUTF8: "1"
+      PYVISTA_OFF_SCREEN: "true"
+      MPLBACKEND: "Agg"
+      VIRTUAL_ENV: ${{ github.workspace }}/.venv
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenCASCADE & headless rendering system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libcairo2 \
+            libegl1 \
+            libexpat1 \
+            libfontconfig1 \
+            libfreetype6 \
+            libgl1 \
+            libgl1-mesa-dri \
+            libglib2.0-0 \
+            libglx-mesa0 \
+            libgomp1 \
+            libice6 \
+            libopengl0 \
+            libsm6 \
+            libx11-6 \
+            libxext6 \
+            libxft2 \
+            libxrender1 \
+            libxt6
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12 and CAD toolchain
+        run: |
+          uv venv "${VIRTUAL_ENV}" --python 3.12
+          uv pip install \
+            build123d \
+            build123d-mcp \
+            ruff \
+            pyright \
+            pytest
+
+      - name: Run presubmit checks (JSON, Ruff, Pyright, Pytest)
+        run: ./scripts/check.sh
+
+      - name: Build 3MF files for all projects
+        run: |
+          "${VIRTUAL_ENV}/bin/python" scripts/cad_run.py \
+            --all \
+            --export-only \
+            --out-dir dist
+
+      - name: Summarize built 3MF files
+        run: |
+          {
+            echo "### Built 3MF Models"
+            echo ""
+            echo "| Project | File | Size |"
+            echo "| --- | --- | ---: |"
+            while IFS= read -r file; do
+              rel="${file#dist/}"
+              proj="${rel%%/*}"
+              name="${rel#*/}"
+              size="$(du -h "${file}" | cut -f1)"
+              echo "| \`${proj}\` | \`${name}\` | ${size} |"
+            done < <(find dist -type f -name '*.3mf' | sort)
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload 3MF artifacts
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3mf-models
+          path: dist/**/*.3mf
+          if-no-files-found: error
+          retention-days: 90

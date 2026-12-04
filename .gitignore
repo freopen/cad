@@ -40,6 +40,9 @@ __pycache__/
 venv/
 env/
 
+# Build output directories
+dist/
+
 # OS & editor files
 .DS_Store
 *~

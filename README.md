@@ -1,119 +1,45 @@
 # Parametric 3D Printing CAD Workspace
 
-Personal workspace for designing functional 3D-printable parts on demand. Each project lives in its own independent top-level folder and uses Python parametric CAD as the single source of truth.
+Each 3D-printable design lives in its own top-level folder (`<project>/model.py` + `<project>/test_model.py`). Use [desk-cable-clip/](desk-cable-clip/) as the template for new projects.
 
-## Stack
+## Design Flow
 
-- **[build123d](https://github.com/gumyr/build123d)** — Python parametric BREP modeling built on OpenCASCADE (Python 3.12).
-- **[build123d-mcp](https://github.com/pzfreo/build123d-mcp)** — Model Context Protocol (MCP) server providing persistent execution, geometric measurement (`measure`, `clearance`, `cross_sections`), headless visual rendering (`render_view`), feature detection, and FDM checks (`analyze_printability`).
-- **[OCP CAD Viewer](https://marketplace.visualstudio.com/items?itemName=bernhard-42.ocp-cad-viewer)** (`ocp-vscode`) — Live Three.js 3D CAD viewer inside VS Code.
-- **Podman Dev Container** — Rootless Podman image (`Containerfile` + `.devcontainer/devcontainer.json`) with OpenCASCADE, headless Mesa/EGL VTK rendering, Cairo, fonts, and `uv` pre-installed.
+1. **Model** in `<project>/model.py` (pure parametric `build123d` geometry).
+2. **Preview & export** by pressing **`Ctrl+Shift+B`** (or **`F5`**) from *any* open file inside the project folder (`scripts/cad_run.py`). This:
+   - Exports one `<Part.label>.3mf` per part in `EXPORTS`.
+   - Runs overhang & hanging-edge checks and prints a summary.
+   - Pushes both **`assembled`** (ON by default) and **`print_bed`** (OFF by default) groups to OCP CAD Viewer, preserving camera position and per-object visibility across reloads.
+3. **Inspect** in OCP CAD Viewer:
+   - **Tree**: Toggle `assembled` vs. `print_bed` and hide translucent fit-check references or individual mating parts.
+   - **Clipping**: Slice X/Y through joints to check clearances; scrub **Z upward from `0`** like a slicer layer preview to catch islands appearing in mid-air.
+   - **Orthographic + Measure**: Switch to Orthographic camera and use Distance / Shape Properties to verify exact BREP gaps and hole diameters.
+   - **X-ray overhang overlay** (optional CLI): `python scripts/cad_run.py <project>/model.py --overhangs --no-export` highlights bed contact (green), bridges (cyan), `< 45°` overhangs (orange), flat ceilings (red), and hanging teeth (magenta).
+4. **Test & ship**: Add fit/printability assertions in `<project>/test_model.py`, run `./scripts/check.sh` (`--fix` to auto-format/lint), and commit (`.githooks/pre-commit` enforces all checks). Pushes to `main` run CI and publish downloadable **`3mf-models`** artifacts under the Actions run summary.
 
-## Repository Layout
+## Project Conventions (`desk-cable-clip/` Template)
 
-Designs are independent and live in separate top-level directories:
+Define these typed module-level exports in `<project>/model.py` (see [desk-cable-clip/model.py](desk-cable-clip/model.py)):
 
-```text
-.
-├── .devcontainer/
-│   └── devcontainer.json      # Podman-compatible VS Code Dev Container config
-├── .vscode/
-│   └── mcp.json               # VS Code MCP server config (build123d-mcp)
-├── .mcp.json                  # Portable / Claude Code MCP server config
-├── Containerfile              # Rootless-friendly Python 3.12 CAD image
-├── cable-clip/                # Example design folder (created on demand)
-│   └── model.py
-└── phone-stand/               # Another unrelated design folder
-    └── model.py
-```
+- `PREVIEW: dict[str, Part | Compound]` — Assembled parts + optional translucent fit-check references (`assembled` group, ON by default).
+- `PRINT_PLATE: dict[str, Part]` — Print-oriented copies spaced on `Z = 0` (`print_bed` group, OFF by default).
+- `EXPORTS: list[Part]` — Print-oriented parts with unique, non-empty `Part.label` values; exported as `<Part.label>.3mf`.
 
-Exported meshes and CAD exchange files (`*.stl`, `*.step`, `*.3mf`, `*.gcode`) are ignored by Git via `.gitignore`—regenerate them directly from each folder's Python script (or use `git add -f` if you ever want to commit a specific export).
+Add project-specific assertions in `<project>/test_model.py` (see [desk-cable-clip/test_model.py](desk-cable-clip/test_model.py)) for assembly interference (`(a & b).volume == 0`), bed contact (`min.Z == 0`), `augura.find_overhangs()` / `find_tip_over()` / `find_brim_risk()`, and `find_hanging_edges()`. Generic repo tests in [tests/test_models.py](tests/test_models.py) automatically discover every `<project>/model.py`.
 
-## Getting Started (Podman + VS Code)
+## Gotchas & Things Easy to Get Wrong
 
-### 1. Configure VS Code to use Podman
-
-Ensure the **Dev Containers** extension (`ms-vscode-remote.remote-containers`) is installed and point it at `podman` in your user `settings.json`:
-
-```json
-{
-  "dev.containers.dockerPath": "podman"
-}
-```
-
-### 2. Open in Dev Container
-
-Open this repository in VS Code and run **`Dev Containers: Reopen in Container`** from the Command Palette (`Ctrl+Shift+P`).
-
-> **Note on Rootless Podman & SELinux:** `.devcontainer/devcontainer.json` uses `--userns=keep-id:uid=1000,gid=1000` (with `"updateRemoteUserUID": false`) and `--security-opt=label=disable`. Your workspace files stay owned by your host UID without changing host SELinux file labels, so desktop and Flatpak slicers (OrcaSlicer, PrusaSlicer, Bambu Studio) can open exported `.stl` / `.3mf` files directly.
-
-## Designing a New Part
-
-Create a new directory for the part and add a script (for example, `my-bracket/model.py`):
-
-```python
-from pathlib import Path
-from build123d import *
-from ocp_vscode import show
-
-OUT_DIR = Path(__file__).parent
-
-# Parametric dimensions (mm)
-width = 40.0
-depth = 25.0
-thickness = 4.0
-hole_dia = 4.2  # M4 clearance
-
-with BuildPart() as bracket:
-    with BuildSketch():
-        RectangleRounded(width, depth, radius=3.0)
-        with GridLocations(x_spacing=width - 12.0, y_spacing=0, x_count=2, y_count=1):
-            Circle(radius=hole_dia / 2, mode=Mode.SUBTRACT)
-    extrude(amount=thickness)
-    chamfer(bracket.faces().sort_by(Axis.Z)[-1].edges(), length=0.6)
-
-# Live preview in VS Code OCP CAD Viewer
-show(bracket.part, names=["bracket"])
-
-# Export for slicing / CAD exchange
-export_stl(bracket.part, OUT_DIR / "bracket.stl")
-export_step(bracket.part, OUT_DIR / "bracket.step")
-```
-
-### Viewing Models in OCP CAD Viewer
-
-1. Open the **OCP CAD Viewer** icon in the VS Code Activity Bar to start the viewer panel (listens on port `3939`).
-2. Run your `model.py` script (`python my-bracket/model.py` or via the Run button / `#%%` interactive cells) to inspect geometry, edges, faces, and clipping planes live.
-
-### AI-Assisted Modeling with `build123d-mcp`
-
-Inside the Dev Container, `build123d-mcp` is pre-installed on `PATH` with headless off-screen rendering enabled (`PYVISTA_OFF_SCREEN=true`, `MPLBACKEND=Agg`) and registered in both `.vscode/mcp.json` and `.mcp.json`.
-
-If you want to connect a **host-side** AI coding tool (running outside the Dev Container) to the containerized `build123d-mcp` server:
-
-1. Build and tag the image once on the host:
-   ```bash
-   podman build -t cad-dev -f Containerfile .
-   ```
-2. Run the MCP server over `stdio` via Podman (mounting the workspace):
-   ```bash
-   podman run -i --rm \
-     --userns=keep-id:uid=1000,gid=1000 \
-     --security-opt=label=disable \
-     -v "${PWD}:/workspaces/cad" \
-     -w /workspaces/cad \
-     cad-dev build123d-mcp
-   ```
-
-## Adding Extra Python Packages
-
-The container virtual environment at `/opt/venv` is owned by `vscode` (and already includes `build123d`, `bd-warehouse`, `build123d-mcp`, and `ocp-vscode`), so you can install additional CAD helpers right away without `sudo`:
-
-```bash
-uv pip install gridfinity-build123d
-```
-
-To keep a package permanently across container rebuilds, add it to the `uv pip install` list in `Containerfile`.
+- **Keep `model.py` pure geometry (no `pathlib`, `os`, `ocp_vscode`)**: `build123d-mcp`'s `execute_file` scans the entire AST and blocks I/O and socket imports even inside `if __name__ == "__main__":`. All export/viewer logic belongs in `scripts/cad_run.py`.
+- **Pin or lock the OCP CAD Viewer split group**: Switching between `.py` files in the left editor group does *not* reset the viewer, but closing or replacing the viewer tab disposes its backend and resets to the OCP logo on reopen. Keep OCP CAD Viewer in a locked/pinned right-hand editor group.
+- **Face-angle checks miss hanging "stalactite" teeth**: `augura.find_overhangs()` checks face normals only (`>= 45°`), so a downward-pointing horizontal dovetail lip whose lowest edge starts in mid-air can still pass. Pair `augura.find_overhangs()` with `find_hanging_edges()` ([scripts/printability.py](scripts/printability.py)) and a Z-clipping-plane scrub.
+- **Pre-orient `.3mf` exports onto `Z = 0`**: Always put print-oriented copies (not assembled parts) in `EXPORTS`. It eliminates manual slicer rotation later and ensures automated printability tests check the orientation actually sent to the printer.
+- **Custom `Plane` right-hand rule**: `Plane(origin, x_dir, z_dir)` derives `y_dir = z_dir × x_dir`. For local `(+X, +Z)` (front XZ profile), `z_dir` must be `(0, -1, 0)`—using `(0, 1, 0)` flips local Y into `-Z`.
+- **Don't re-parent an exported `Compound`**: Putting a `Compound` inside another `Compound` sets its `.parent`, which can break `export_step` / group cloning. Keep exported compounds unparented (or shallow-copy with `.parent = None`).
+- **Strict Pylance/Pyright quirks with `build123d`**: `BuildPart.part` is typed as `Part | None` (narrow it with `assert part is not None`, as in `_require_part()`), and mixed `Part`/`Compound` dicts like `PREVIEW` need explicit annotations (`dict[str, Part | Compound]`).
+- **Support-free FDM geometry patterns** (all used in [desk-cable-clip/model.py](desk-cable-clip/model.py)):
+  - Cap internal grooves with a **`45°` cathedral-arch roof** instead of a flat ceiling/bridge.
+  - Replace the top arc of horizontal slots/bores with **`45°` shoulders / teardrop peaks**.
+  - Split opposing overhangs across a **`60°` dovetail (`~0.25 mm` per-side clearance)** so each part prints flat in its strongest layer orientation.
+  - Chamfer bed-facing perimeters (`0.4 mm`) for elephant-foot relief, and avoid bottom fillets whose lower tangent approaches `0°`.
 
 ## License
 

@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "build123d": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "cd \"$1\" && exec build123d-mcp",
+        "--",
+        "${PLUGIN_ROOT}/../../.."
+      ],
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYVISTA_OFF_SCREEN": "true",
+        "MPLBACKEND": "Agg"
+      }
+    }
+  }
+}
