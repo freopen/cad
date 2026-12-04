@@ -41,6 +41,7 @@ ENV LANG=C.UTF-8 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
+    PYRIGHT_PYTHON_CACHE_DIR=/opt/venv/.cache \
     PYVISTA_OFF_SCREEN=true \
     MPLBACKEND=Agg
 
@@ -56,7 +57,8 @@ RUN uv venv "${VIRTUAL_ENV}" --python /usr/local/bin/python3 \
         ipykernel \
         ruff \
         pyright \
-        pytest
+        pytest \
+    && pyright --version
 
 USER root
 RUN ln -sf "${VIRTUAL_ENV}/bin/build123d-mcp" /usr/local/bin/build123d-mcp
