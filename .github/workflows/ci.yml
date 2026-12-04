@@ -62,6 +62,7 @@ jobs:
           uv pip install \
             build123d \
             build123d-mcp \
+            ocp-vscode \
             ruff \
             pyright \
             pytest
