@@ -1,0 +1,45 @@
+# Exported 3D printing meshes, CAD exchange formats, and sliced toolpaths
+# (Use `git add -f <file>` if you ever intentionally want to track an artifact)
+*.stl
+*.STL
+*.step
+*.stp
+*.STEP
+*.STP
+*.3mf
+*.3MF
+*.brep
+*.BREP
+*.obj
+*.OBJ
+*.mtl
+*.MTL
+*.ply
+*.PLY
+*.glb
+*.GLB
+*.gltf
+*.GLTF
+*.gcode
+*.GCODE
+*.bgcode
+*.BGCODE
+
+# OCP CAD Viewer state
+.ocp_vscode*
+
+# Python bytecode, caches, and local virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# OS & editor files
+.DS_Store
+*~

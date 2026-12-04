@@ -1,0 +1,46 @@
+{
+  "name": "CAD (build123d + OCP Viewer + MCP)",
+  "build": {
+    "dockerfile": "../Containerfile",
+    "context": ".."
+  },
+  "containerUser": "vscode",
+  "remoteUser": "vscode",
+  "updateRemoteUserUID": false,
+  "runArgs": [
+    "--userns=keep-id:uid=1000,gid=1000",
+    "--security-opt=label=disable"
+  ],
+  "containerEnv": {
+    "HOME": "/home/vscode"
+  },
+  "remoteEnv": {
+    "VIRTUAL_ENV": "/opt/venv",
+    "PATH": "/opt/venv/bin:${containerEnv:PATH}"
+  },
+  "forwardPorts": [3939],
+  "portsAttributes": {
+    "3939": {
+      "label": "OCP CAD Viewer",
+      "onAutoForward": "silent"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-toolsai.jupyter",
+        "bernhard-42.ocp-cad-viewer"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "python.terminal.activateEnvironment": true,
+        "python-envs.terminal.autoActivationType": "shellStartup",
+        "OcpCadViewer.advanced.autostartTriggers": [
+          "ocp_vscode",
+          "build123d"
+        ]
+      }
+    }
+  }
+}
