@@ -26,7 +26,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install OpenCASCADE & headless rendering system libraries
         run: |
@@ -52,7 +52,7 @@ jobs:
             libxt6
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
 
@@ -94,7 +94,7 @@ jobs:
 
       - name: Upload 3MF artifacts
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: 3mf-models
           path: dist/**/*.3mf
